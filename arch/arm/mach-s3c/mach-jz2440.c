@@ -133,9 +133,10 @@ static struct gpiod_lookup_table jz2440_mmc_gpio_table = {
 };
 
 /*
- * NAND: the vendor layout, which U-Boot keeps. Software Hamming ECC with the
- * default large page layout, as U-Boot and the vendor software; no BBT in
- * flash (it would be written to the last blocks).
+ * NAND: U-Boot and its environment where the vendor layout has them, an 8 MB
+ * kernel (a uImage, which U-Boot loads) and UBI on the rest. Software Hamming
+ * ECC with the default large page layout, as U-Boot and the vendor software;
+ * no BBT in flash (it would be written to the last blocks).
  */
 
 static struct mtd_partition jz2440_nand_part[] __initdata = {
@@ -150,9 +151,9 @@ static struct mtd_partition jz2440_nand_part[] __initdata = {
 	}, {
 		.name	= "kernel",
 		.offset	= MTDPART_OFS_APPEND,
-		.size	= SZ_2M,
+		.size	= SZ_8M,
 	}, {
-		.name	= "root",
+		.name	= "ubi",
 		.offset	= MTDPART_OFS_APPEND,
 		.size	= MTDPART_SIZ_FULL,
 	},
