@@ -222,7 +222,8 @@ void __init s3c24xx_init_io(struct map_desc *mach_desc, int size)
 	samsung_pwm_set_platdata(&s3c24xx_pwm_variant);
 }
 
-void __init s3c24xx_set_timer_source(unsigned int event, unsigned int source)
+void __init s3c24xx_set_timer_source(enum s3c24xx_timer_mode event,
+				     enum s3c24xx_timer_mode source)
 {
 	s3c24xx_pwm_variant.output_mask = BIT(SAMSUNG_PWM_NUM) - 1;
 	s3c24xx_pwm_variant.output_mask &= ~(BIT(event) | BIT(source));
