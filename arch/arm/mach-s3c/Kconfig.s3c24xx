@@ -471,6 +471,19 @@ config MACH_AT2440EVB
 	help
 	  Say Y here if you are using the AT2440EVB development board
 
+config MACH_JZ2440
+	bool "100ask JZ2440 development board"
+	select LEDS_CLASS
+	select LEDS_TRIGGERS
+	select NEW_LEDS
+	select S3C2440_XTAL_12000000
+	select S3C_DEV_NAND
+	select S3C_DEV_USB_HOST
+	help
+	  Say Y here to select support for the 100ask JZ2440: S3C2440A,
+	  64 MB SDRAM, 256 MB NAND, DM9000C Ethernet, 4.3" 480x272 LCD and
+	  a microSD slot.
+
 config MACH_MINI2440
 	bool "MINI2440 development board"
 	select LEDS_CLASS
