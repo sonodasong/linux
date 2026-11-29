@@ -409,6 +409,9 @@ static int s3c_rtc_probe(struct platform_device *pdev)
 
 	info->dev = &pdev->dev;
 	info->data = of_device_get_match_data(&pdev->dev);
+	if (!info->data)
+		info->data = (const struct s3c_rtc_data *)
+			     platform_get_device_id(pdev)->driver_data;
 	if (!info->data) {
 		dev_err(&pdev->dev, "failed getting s3c_rtc_data\n");
 		return -EINVAL;
@@ -603,9 +606,17 @@ static const __maybe_unused struct of_device_id s3c_rtc_dt_match[] = {
 };
 MODULE_DEVICE_TABLE(of, s3c_rtc_dt_match);
 
+/* S3C24xx board files */
+static const struct platform_device_id s3c_rtc_ids[] = {
+	{ "s3c2410-rtc", (kernel_ulong_t)&s3c2410_rtc_data },
+	{ /* sentinel */ },
+};
+MODULE_DEVICE_TABLE(platform, s3c_rtc_ids);
+
 static struct platform_driver s3c_rtc_driver = {
 	.probe		= s3c_rtc_probe,
 	.remove		= s3c_rtc_remove,
+	.id_table	= s3c_rtc_ids,
 	.driver		= {
 		.name	= "s3c-rtc",
 		.pm	= &s3c_rtc_pm_ops,
@@ -617,4 +628,3 @@ module_platform_driver(s3c_rtc_driver);
 MODULE_DESCRIPTION("Samsung S3C RTC Driver");
 MODULE_AUTHOR("Ben Dooks <ben@simtec.co.uk>");
 MODULE_LICENSE("GPL");
-MODULE_ALIAS("platform:s3c2410-rtc");
