@@ -572,7 +572,8 @@ static struct s3c_irq_intc * __init s3c24xx_init_intc(struct device_node *np,
 		pr_debug("irq: found subintc\n");
 		intc->reg_pending = base + 0x18;
 		intc->reg_mask = base + 0x1c;
-		irq_num = 29;
+		/* up to 29 sources (S3C2443): only those the machine has irqs for */
+		irq_num = min(29, nr_irqs - S3C2410_IRQSUB(0));
 		irq_start = S3C2410_IRQSUB(0);
 		break;
 	case 0x4a000040:
