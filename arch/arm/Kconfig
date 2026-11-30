@@ -320,9 +320,12 @@ config ARCH_S3C44B0X
 	select CPU_ARM7TDMI
 	select NO_IOPORT_MAP
 	help
-	  Samsung S3C44B0X SoC with an ARM7TDMI core, which has no MMU:
-	  interrupt controller, PWM timer, UARTs, 8 KB cache. Boards use
-	  board files and ATAGs.
+	  Samsung S3C44B0X SoC with an ARM7TDMI core, which has neither an
+	  MMU nor CP15: the kernel runs without MMU and user space is flat
+	  binaries. Supported: the interrupt controller, PWM timer 5 as the
+	  tick, the UARTs (samsung_tty) and the 8 KB unified cache. Boards
+	  use board files and ATAGs; the exception vectors are remapped to
+	  the start of SDRAM.
 
 source "arch/arm/mach-s3c44b0x/Kconfig"
 

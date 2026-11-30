@@ -2789,6 +2789,12 @@ N:	s3c2410
 N:	s3c64xx
 N:	s5pv210
 
+ARM/SAMSUNG S3C44B0X ARCHITECTURE
+M:	null <sonodasong@gmail.com>
+S:	Maintained
+F:	arch/arm/configs/tx3c_defconfig
+F:	arch/arm/mach-s3c44b0x/
+
 ARM/SAMSUNG S5P SERIES 2D GRAPHICS ACCELERATION (G2D) SUPPORT
 M:	Łukasz Stelmach <l.stelmach@samsung.com>
 L:	linux-arm-kernel@lists.infradead.org (moderated for non-subscribers)
