@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0
+menu "Samsung S3C44B0X boards"
+	depends on ARCH_S3C44B0X
+
+endmenu

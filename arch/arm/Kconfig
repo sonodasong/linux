@@ -308,10 +308,23 @@ config MMU
 	  support by paged memory management. If unsure, say 'Y'.
 
 config ARM_SINGLE_ARMV7M
-	def_bool !MMU
+	def_bool !MMU && !ARCH_S3C44B0X
 	select ARM_NVIC
 	select CPU_V7M
 	select NO_IOPORT_MAP
+
+config ARCH_S3C44B0X
+	bool "Samsung S3C44B0X (ARM7TDMI, no MMU)"
+	depends on !MMU
+	select COMMON_CLK
+	select CPU_ARM7TDMI
+	select NO_IOPORT_MAP
+	help
+	  Samsung S3C44B0X SoC with an ARM7TDMI core, which has no MMU:
+	  interrupt controller, PWM timer, UARTs, 8 KB cache. Boards use
+	  board files and ATAGs.
+
+source "arch/arm/mach-s3c44b0x/Kconfig"
 
 config ARCH_MMAP_RND_BITS_MIN
 	default 8
