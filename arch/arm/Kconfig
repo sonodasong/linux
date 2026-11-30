@@ -316,6 +316,7 @@ config ARM_SINGLE_ARMV7M
 config ARCH_S3C44B0X
 	bool "Samsung S3C44B0X (ARM7TDMI, no MMU)"
 	depends on !MMU
+	select CLKSRC_MMIO
 	select COMMON_CLK
 	select CPU_ARM7TDMI
 	select NO_IOPORT_MAP

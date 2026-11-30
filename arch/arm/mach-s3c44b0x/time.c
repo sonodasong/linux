@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * S3C44B0X clock and tick: MCLK (core and peripherals) from the PLL, the
- * UART clocks for samsung_tty, and PWM timer 5 (no output pin) as a
- * periodic clock event at 1 MHz. Timekeeping uses jiffies.
+ * UART clocks for samsung_tty, PWM timer 5 (no output pin) as a periodic
+ * clock event and timer 4 free running as the clock source and sched_clock,
+ * both at 1 MHz (they share prescaler 2). Timer 4's 16 bits wrap every
+ * 65 ms: the periodic tick reads it well within that.
  */
 
 #include <linux/clk-provider.h>
@@ -11,6 +13,7 @@
 #include <linux/init.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
+#include <linux/sched_clock.h>
 
 #include "common.h"
 #include "s3c44b0x.h"
@@ -18,11 +21,16 @@
 #define TIMER_RATE		1000000
 
 #define TCFG0_PRESCALER2	GENMASK(23, 16)	/* timers 4 and 5 */
-#define TCFG1_MUX5		GENMASK(23, 20)	/* 0: 1/2 */
+#define TCFG1_MUX4		GENMASK(19, 16)	/* 0: 1/2 */
+#define TCFG1_MUX5		GENMASK(23, 20)
 #define TCON5_START		BIT(24)
 #define TCON5_UPDATE		BIT(25)
 #define TCON5_RELOAD		BIT(26)
 #define TCON5_ALL		(TCON5_START | TCON5_UPDATE | TCON5_RELOAD)
+#define TCON4_START		BIT(20)
+#define TCON4_UPDATE		BIT(21)
+#define TCON4_RELOAD		BIT(23)
+#define TCON4_ALL		(GENMASK(23, 20))
 
 /* Fpllo = m * Fin / (p * 2^s), m = MDIV + 8, p = PDIV + 2, s = SDIV */
 static unsigned long __init s3c44b0x_mclk(unsigned long xtal)
@@ -33,6 +41,25 @@ static unsigned long __init s3c44b0x_mclk(unsigned long xtal)
 	u32 s = con & 0x3;
 
 	return div_u64(m * xtal, p << s);
+}
+
+static u64 notrace s3c44b0x_read_sched_clock(void)
+{
+	return ~readl(S3C44B0X_TCNTO4) & 0xffff;
+}
+
+/* Timer 4 counts down from 0xffff and reloads */
+static void __init s3c44b0x_clocksource_init(void)
+{
+	u32 tcon = readl(S3C44B0X_TCON) & ~TCON4_ALL;
+
+	writel(0xffff, S3C44B0X_TCNTB4);
+	writel(tcon | TCON4_UPDATE, S3C44B0X_TCON);
+	writel(tcon | TCON4_RELOAD | TCON4_START, S3C44B0X_TCON);
+
+	clocksource_mmio_init(S3C44B0X_TCNTO4, "s3c44b0x-timer4", TIMER_RATE,
+			      300, 16, clocksource_mmio_readl_down);
+	sched_clock_register(s3c44b0x_read_sched_clock, 16, TIMER_RATE);
 }
 
 static int s3c44b0x_timer_shutdown(struct clock_event_device *evt)
@@ -88,7 +115,8 @@ void __init s3c44b0x_init_time(unsigned long xtal)
 
 	writel((readl(S3C44B0X_TCFG0) & ~TCFG0_PRESCALER2) | (prescaler << 16),
 	       S3C44B0X_TCFG0);
-	writel(readl(S3C44B0X_TCFG1) & ~TCFG1_MUX5, S3C44B0X_TCFG1);
+	writel(readl(S3C44B0X_TCFG1) & ~(TCFG1_MUX4 | TCFG1_MUX5), S3C44B0X_TCFG1);
+	s3c44b0x_clocksource_init();
 	s3c44b0x_timer_shutdown(&s3c44b0x_clockevent);
 
 	if (request_irq(IRQ_TIMER5, s3c44b0x_timer_interrupt, IRQF_TIMER,
