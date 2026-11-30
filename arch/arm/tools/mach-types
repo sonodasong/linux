@@ -601,3 +601,4 @@ fa0113			MACH_FA0113		FA0113			5107
 innova_statnettawm	MACH_INNOVA_STATNETTAWM	INNOVA_STATNETTAWM	5108
 # Not in the (closed) registry: local to this tree
 jz2440			MACH_JZ2440		JZ2440			9280
+tx3c			MACH_TX3C		TX3C			17584

@@ -2,4 +2,11 @@
 menu "Samsung S3C44B0X boards"
 	depends on ARCH_S3C44B0X
 
+config MACH_TX3C
+	bool "TXMCU TX-3C"
+	default y
+	help
+	  The TXMCU TX-3C board: S3C44B0X, 8 MB SDRAM, 2 MB NOR flash,
+	  16 MB NAND flash and an RTL8019AS Ethernet controller.
+
 endmenu
