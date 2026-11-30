@@ -88,7 +88,17 @@ unsigned long setup_vectors_base(void)
 void __init arm_mm_memblock_reserve(void)
 {
 #ifndef CONFIG_CPU_V7M
-	vectors_base = IS_ENABLED(CONFIG_CPU_CP15) ? setup_vectors_base() : 0;
+	/*
+	 * Without CP15 the vectors stay at 0; with REMAP_VECTORS_TO_RAM the
+	 * hardware there (e.g. a forwarding table in ROM) passes the
+	 * exceptions on to the copy at DRAM_BASE.
+	 */
+	if (IS_ENABLED(CONFIG_CPU_CP15))
+		vectors_base = setup_vectors_base();
+	else if (IS_ENABLED(CONFIG_REMAP_VECTORS_TO_RAM))
+		vectors_base = CONFIG_DRAM_BASE;
+	else
+		vectors_base = 0;
 	/*
 	 * Register the exception vector page.
 	 * some architectures which the DRAM is the exception vector to trap,
@@ -108,9 +118,18 @@ void __init arm_mm_memblock_reserve(void)
 	memblock_reserve(0, 1);
 }
 
+/* The PMSA version of the MPU; none without CP15 (other than on v7-M) */
+static unsigned long __init mpu_pmsa(void)
+{
+	if (!IS_ENABLED(CONFIG_CPU_CP15) && !IS_ENABLED(CONFIG_CPU_V7M))
+		return 0;
+
+	return read_cpuid_ext(CPUID_EXT_MMFR0) & MMFR0_PMSA;
+}
+
 static void __init adjust_lowmem_bounds_mpu(void)
 {
-	unsigned long pmsa = read_cpuid_ext(CPUID_EXT_MMFR0) & MMFR0_PMSA;
+	unsigned long pmsa = mpu_pmsa();
 
 	switch (pmsa) {
 	case MMFR0_PMSAv7:
@@ -126,7 +145,7 @@ static void __init adjust_lowmem_bounds_mpu(void)
 
 static void __init mpu_setup(void)
 {
-	unsigned long pmsa = read_cpuid_ext(CPUID_EXT_MMFR0) & MMFR0_PMSA;
+	unsigned long pmsa = mpu_pmsa();
 
 	switch (pmsa) {
 	case MMFR0_PMSAv7:
