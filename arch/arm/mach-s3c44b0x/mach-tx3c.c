@@ -7,7 +7,12 @@
  */
 
 #include <linux/init.h>
+#include <linux/io.h>
 #include <linux/kernel.h>
+#include <linux/mtd/partitions.h>
+#include <linux/mtd/physmap.h>
+#include <linux/mtd/platnand.h>
+#include <linux/platform_data/rtl8019.h>
 #include <linux/platform_device.h>
 #include <asm/mach/arch.h>
 #include <asm/mach-types.h>
@@ -17,6 +22,125 @@
 
 #define TX3C_XTAL	10000000
 
+#define BANKCON3	S3C44B0X_REG(0x01c80010)
+
+/*
+ * NOR flash: SST39VF1601 on bank 0, 16 bit, no usable CFI query. Without
+ * MMU, ioremap() of 0 gives NULL: use the copy at 2 MB (bank 0 is 32 MB,
+ * the chip repeats every 2 MB)
+ */
+static struct mtd_partition tx3c_nor_parts[] = {
+	{
+		.name		= "u-boot",
+		.offset		= 0,
+		.size		= 0x80000,
+		.mask_flags	= MTD_WRITEABLE,
+	}, {
+		.name		= "u-boot-env",
+		.offset		= 0x80000,
+		.size		= 0x10000,
+	}, {
+		.name		= "nor",
+		.offset		= 0x90000,
+		.size		= MTDPART_SIZ_FULL,
+	},
+};
+
+static struct physmap_flash_data tx3c_nor_data = {
+	.width		= 2,
+	.probe_type	= "jedec_probe",
+	.parts		= tx3c_nor_parts,
+	.nr_parts	= ARRAY_SIZE(tx3c_nor_parts),
+};
+
+static struct resource tx3c_nor_res[] = {
+	DEFINE_RES_MEM(0x00200000, 0x00200000),
+};
+
+/*
+ * NAND flash: K9F2808U0C (16 MB, 512-byte pages) on bank 4, 8 bit. No NAND
+ * controller: data at +0, CLE on A1 (+2), ALE on A2 (+4); CE on GPC9
+ * (active low), R/B on GPC8, both shared with the LCD data lines
+ */
+#define NAND_PC_RB	8
+#define NAND_PC_CE	9
+
+static struct mtd_partition tx3c_nand_parts[] = {
+	{
+		.name	= "kernel",
+		.offset	= 0,
+		.size	= 0x600000,
+	}, {
+		.name	= "ubi",
+		.offset	= 0x600000,
+		.size	= MTDPART_SIZ_FULL,
+	},
+};
+
+static void tx3c_nand_cmd_ctrl(struct nand_chip *chip, int cmd,
+			       unsigned int ctrl)
+{
+	void __iomem *base = chip->legacy.IO_ADDR_W;
+	u32 dat;
+
+	if (ctrl & NAND_CTRL_CHANGE) {
+		dat = readl(S3C44B0X_PDATC);
+		if (ctrl & NAND_NCE)
+			dat &= ~BIT(NAND_PC_CE);
+		else
+			dat |= BIT(NAND_PC_CE);
+		writel(dat, S3C44B0X_PDATC);
+	}
+
+	if (cmd == NAND_CMD_NONE)
+		return;
+	if (ctrl & NAND_CLE)
+		writeb(cmd, base + 2);
+	else if (ctrl & NAND_ALE)
+		writeb(cmd, base + 4);
+}
+
+static int tx3c_nand_dev_ready(struct nand_chip *chip)
+{
+	return readl(S3C44B0X_PDATC) & BIT(NAND_PC_RB);
+}
+
+static struct platform_nand_data tx3c_nand_data = {
+	.chip = {
+		.nr_chips	= 1,
+		.chip_delay	= 20,
+		.partitions	= tx3c_nand_parts,
+		.nr_partitions	= ARRAY_SIZE(tx3c_nand_parts),
+	},
+	.ctrl = {
+		.cmd_ctrl	= tx3c_nand_cmd_ctrl,
+		.dev_ready	= tx3c_nand_dev_ready,
+	},
+};
+
+static struct resource tx3c_nand_res[] = {
+	DEFINE_RES_MEM(0x08000000, 0x8),
+};
+
+/*
+ * RTL8019AS on bank 3: SA0-4 on A1-5 (registers 2 bytes apart), 16-bit data
+ * port, INT on EINT1 (GPG1, active high). IOCHRDY is not connected, so the
+ * bank's access time alone covers the chip: measured, Tacc 3 clocks fails,
+ * 4 and up work; this is Tacs, Tcos, Toch, Tcah 2 and Tacc 8 clocks
+ */
+#define BANKCON3_RTL8019	0x55ac
+#define PCONG_EINT1		(3 << 2)
+
+static struct rtl8019_platform_data tx3c_eth_data = {
+	.reg_shift	= 1,
+	.mac_addr	= { 0x02, 0x00, 0x00, 0x44, 0xb0, 0x01 },
+};
+
+static struct resource tx3c_eth_res[] = {
+	DEFINE_RES_MEM(0x06000000, 0x40),
+	DEFINE_RES_IRQ_NAMED(IRQ_EINT1, "eint1"),
+};
+
 static void __init tx3c_init_time(void)
 {
 	s3c44b0x_init_time(TX3C_XTAL);
@@ -25,6 +149,25 @@ static void __init tx3c_init_time(void)
 static void __init tx3c_init(void)
 {
 	s3c44b0x_add_uart(0);
+
+	platform_device_register_resndata(NULL, "physmap-flash", 0,
+					  tx3c_nor_res, ARRAY_SIZE(tx3c_nor_res),
+					  &tx3c_nor_data, sizeof(tx3c_nor_data));
+
+	/* NAND CE an output, deselected; R/B an input */
+	writel(readl(S3C44B0X_PDATC) | BIT(NAND_PC_CE), S3C44B0X_PDATC);
+	writel((readl(S3C44B0X_PCONC) & ~(0xf << (2 * NAND_PC_RB))) |
+	       (1 << (2 * NAND_PC_CE)), S3C44B0X_PCONC);
+	platform_device_register_resndata(NULL, "gen_nand", -1,
+					  tx3c_nand_res, ARRAY_SIZE(tx3c_nand_res),
+					  &tx3c_nand_data, sizeof(tx3c_nand_data));
+
+	writel(BANKCON3_RTL8019, BANKCON3);
+	writel(readl(S3C44B0X_PCONG) | PCONG_EINT1, S3C44B0X_PCONG);
+	tx3c_eth_res[1].flags |= IORESOURCE_IRQ_HIGHLEVEL;
+	platform_device_register_resndata(NULL, "rtl8019", -1,
+					  tx3c_eth_res, ARRAY_SIZE(tx3c_eth_res),
+					  &tx3c_eth_data, sizeof(tx3c_eth_data));
 }
 
 MACHINE_START(TX3C, "TXMCU TX-3C")
