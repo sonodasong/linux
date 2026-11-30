@@ -85,6 +85,19 @@ config MAC8390
 	  If you want to include a driver to support Nubus or LC-PDS
 	  Ethernet cards using an NS8390 chipset or its equivalent, say Y.
 
+config RTL8019
+	tristate "Realtek RTL8019AS on a CPU bus"
+	depends on HAS_IOMEM
+	select CRC32
+	help
+	  The Realtek RTL8019AS, an NE2000 compatible Ethernet controller,
+	  wired to a CPU bus instead of ISA: its registers some bytes apart
+	  (platform data) and its 16-bit data port memory mapped, as on the
+	  TXMCU TX-3C (S3C44B0X).
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called rtl8019.
+
 config MCF8390
 	tristate "ColdFire NS8390 based Ethernet support"
 	depends on COLDFIRE

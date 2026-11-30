@@ -2794,6 +2794,8 @@ M:	null <sonodasong@gmail.com>
 S:	Maintained
 F:	arch/arm/configs/tx3c_defconfig
 F:	arch/arm/mach-s3c44b0x/
+F:	drivers/net/ethernet/8390/rtl8019.c
+F:	include/linux/platform_data/rtl8019.h
 
 ARM/SAMSUNG S5P SERIES 2D GRAPHICS ACCELERATION (G2D) SUPPORT
 M:	Łukasz Stelmach <l.stelmach@samsung.com>
