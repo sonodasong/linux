@@ -6,6 +6,8 @@
  * vectors at 0 (NOR) forward to the start of SDRAM.
  */
 
+#include <linux/gpio/consumer.h>
+#include <linux/gpio/machine.h>
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
@@ -60,10 +62,20 @@ static struct resource tx3c_nor_res[] = {
 /*
  * NAND flash: K9F2808U0C (16 MB, 512-byte pages) on bank 4, 8 bit. No NAND
  * controller: data at +0, CLE on A1 (+2), ALE on A2 (+4); CE on GPC9
- * (active low), R/B on GPC8, both shared with the LCD data lines
+ * (active low), R/B on GPC8, both shared with the LCD data lines. CE goes
+ * through gpiolib, which locks the read-modify-write of PDATC: other pins
+ * of port C serve other drivers (the LEDs)
  */
-#define NAND_PC_RB	8
-#define NAND_PC_CE	9
+static struct gpiod_lookup_table tx3c_nand_gpio_table = {
+	.dev_id = "gen_nand",
+	.table = {
+		GPIO_LOOKUP("GPC", 9, "ce", GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP("GPC", 8, "rb", GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+static struct gpio_desc *tx3c_nand_ce, *tx3c_nand_rb;
 
 static struct mtd_partition tx3c_nand_parts[] = {
 	{
@@ -81,16 +93,9 @@ static void tx3c_nand_cmd_ctrl(struct nand_chip *chip, int cmd,
 			       unsigned int ctrl)
 {
 	void __iomem *base = chip->legacy.IO_ADDR_W;
-	u32 dat;
 
-	if (ctrl & NAND_CTRL_CHANGE) {
-		dat = readl(S3C44B0X_PDATC);
-		if (ctrl & NAND_NCE)
-			dat &= ~BIT(NAND_PC_CE);
-		else
-			dat |= BIT(NAND_PC_CE);
-		writel(dat, S3C44B0X_PDATC);
-	}
+	if (ctrl & NAND_CTRL_CHANGE)
+		gpiod_set_value(tx3c_nand_ce, !!(ctrl & NAND_NCE));
 
 	if (cmd == NAND_CMD_NONE)
 		return;
@@ -102,7 +107,17 @@ static void tx3c_nand_cmd_ctrl(struct nand_chip *chip, int cmd,
 
 static int tx3c_nand_dev_ready(struct nand_chip *chip)
 {
-	return readl(S3C44B0X_PDATC) & BIT(NAND_PC_RB);
+	return gpiod_get_value(tx3c_nand_rb);
+}
+
+/* CE deselected, R/B an input */
+static int tx3c_nand_probe(struct platform_device *pdev)
+{
+	tx3c_nand_ce = devm_gpiod_get(&pdev->dev, "ce", GPIOD_OUT_LOW);
+	if (IS_ERR(tx3c_nand_ce))
+		return PTR_ERR(tx3c_nand_ce);
+	tx3c_nand_rb = devm_gpiod_get(&pdev->dev, "rb", GPIOD_IN);
+	return PTR_ERR_OR_ZERO(tx3c_nand_rb);
 }
 
 static struct platform_nand_data tx3c_nand_data = {
@@ -113,6 +128,7 @@ static struct platform_nand_data tx3c_nand_data = {
 		.nr_partitions	= ARRAY_SIZE(tx3c_nand_parts),
 	},
 	.ctrl = {
+		.probe		= tx3c_nand_probe,
 		.cmd_ctrl	= tx3c_nand_cmd_ctrl,
 		.dev_ready	= tx3c_nand_dev_ready,
 	},
@@ -155,10 +171,7 @@ static void __init tx3c_init(void)
 					  tx3c_nor_res, ARRAY_SIZE(tx3c_nor_res),
 					  &tx3c_nor_data, sizeof(tx3c_nor_data));
 
-	/* NAND CE an output, deselected; R/B an input */
-	writel(readl(S3C44B0X_PDATC) | BIT(NAND_PC_CE), S3C44B0X_PDATC);
-	writel((readl(S3C44B0X_PCONC) & ~(0xf << (2 * NAND_PC_RB))) |
-	       (1 << (2 * NAND_PC_CE)), S3C44B0X_PCONC);
+	gpiod_add_lookup_table(&tx3c_nand_gpio_table);
 	platform_device_register_resndata(NULL, "gen_nand", -1,
 					  tx3c_nand_res, ARRAY_SIZE(tx3c_nand_res),
 					  &tx3c_nand_data, sizeof(tx3c_nand_data));
