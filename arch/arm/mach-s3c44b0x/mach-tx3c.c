@@ -148,6 +148,7 @@ static void __init tx3c_init_time(void)
 
 static void __init tx3c_init(void)
 {
+	s3c44b0x_init_gpio();
 	s3c44b0x_add_uart(0);
 
 	platform_device_register_resndata(NULL, "physmap-flash", 0,

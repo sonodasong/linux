@@ -10,5 +10,6 @@ void __init s3c44b0x_init_time(unsigned long xtal);
 void s3c44b0x_restart(enum reboot_mode mode, const char *cmd);
 void __init s3c44b0x_cache_init(void);
 void __init s3c44b0x_add_uart(int port);
+void __init s3c44b0x_init_gpio(void);
 
 #endif
