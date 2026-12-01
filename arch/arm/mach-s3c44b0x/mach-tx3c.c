@@ -167,7 +167,7 @@ static struct gpio_led_platform_data tx3c_leds_data = {
 /*
  * SD card on the SIO (spi-s3c44b0x, mmc_spi): MOSI PF5, MISO PF7, SCK PF8
  * (function 3, pull-ups on), CS GPE5.
- * The SIO runs at most at MCLK / 4, 15 MHz
+ * The SIO runs at most at MCLK / 4, 15 MHz; data blocks go on BDMA1
  */
 #define PCONF_SIO_MASK		((7 << 10) | (7 << 16) | (7 << 19))
 #define PCONF_SIO		((3 << 10) | (3 << 16) | (3 << 19))
@@ -176,6 +176,8 @@ static struct gpio_led_platform_data tx3c_leds_data = {
 static struct resource tx3c_sio_res[] = {
 	DEFINE_RES_MEM(S3C44B0X_SIO, 0x14),
 	DEFINE_RES_IRQ(IRQ_SIO),
+	DEFINE_RES_MEM(S3C44B0X_BDMA1, 0x1c),
+	DEFINE_RES_IRQ(IRQ_BDMA1),
 };
 
 static struct gpiod_lookup_table tx3c_sio_gpio_table = {
