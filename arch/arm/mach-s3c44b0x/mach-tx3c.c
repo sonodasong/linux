@@ -186,7 +186,7 @@ static struct gpiod_lookup_table tx3c_sio_gpio_table = {
 
 static struct spi_board_info tx3c_spi_devices[] = {
 	{
-		.modalias	= "mmc_spi",
+		.modalias	= "mmc-spi-slot",
 		.max_speed_hz	= 15000000,
 		.bus_num	= 0,
 		.chip_select	= 0,
