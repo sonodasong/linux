@@ -321,6 +321,7 @@ config ARCH_S3C44B0X
 	select CPU_ARM7TDMI
 	select GPIOLIB
 	select NO_IOPORT_MAP
+	select OUTER_CACHE
 	help
 	  Samsung S3C44B0X SoC with an ARM7TDMI core, which has neither an
 	  MMU nor CP15: the kernel runs without MMU and user space is flat
