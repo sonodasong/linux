@@ -12,11 +12,13 @@
 #include <linux/io.h>
 #include <linux/kernel.h>
 #include <linux/leds.h>
+#include <linux/mmc/host.h>
 #include <linux/mtd/partitions.h>
 #include <linux/mtd/physmap.h>
 #include <linux/mtd/platnand.h>
 #include <linux/platform_data/rtl8019.h>
 #include <linux/platform_device.h>
+#include <linux/spi/mmc_spi.h>
 #include <linux/spi/spi.h>
 #include <asm/mach/arch.h>
 #include <asm/mach-types.h>
@@ -164,7 +166,7 @@ static struct gpio_led_platform_data tx3c_leds_data = {
 
 /*
  * SD card on the SIO (spi-s3c44b0x, mmc_spi): MOSI PF5, MISO PF7, SCK PF8
- * (function 3, pull-ups on), CS GPE5. No card detect: the MMC core polls.
+ * (function 3, pull-ups on), CS GPE5.
  * The SIO runs at most at MCLK / 4, 15 MHz
  */
 #define PCONF_SIO_MASK		((7 << 10) | (7 << 16) | (7 << 19))
@@ -184,9 +186,16 @@ static struct gpiod_lookup_table tx3c_sio_gpio_table = {
 	},
 };
 
+/* 3.3 V; no card detect, so the MMC core checks for the card every second */
+static struct mmc_spi_platform_data tx3c_sd_data = {
+	.caps		= MMC_CAP_NEEDS_POLL,
+	.ocr_mask	= MMC_VDD_32_33 | MMC_VDD_33_34,
+};
+
 static struct spi_board_info tx3c_spi_devices[] = {
 	{
 		.modalias	= "mmc-spi-slot",
+		.platform_data	= &tx3c_sd_data,
 		.max_speed_hz	= 15000000,
 		.bus_num	= 0,
 		.chip_select	= 0,
