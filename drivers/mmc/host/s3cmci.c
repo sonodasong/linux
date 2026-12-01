@@ -810,8 +810,12 @@ static void s3cmci_dma_done_callback(void *arg)
 
 	dbg(host, dbg_dma, "DMA FINISHED\n");
 
+	/*
+	 * The request ends once the interrupt has also seen the data
+	 * transfer finish: the FIFO may still be sending (write) or the
+	 * card's CRC status may still be due.
+	 */
 	host->dma_complete = 1;
-	host->complete_what = COMPLETION_FINALIZE;
 
 	tasklet_schedule(&host->pio_tasklet);
 	spin_unlock_irqrestore(&host->complete_lock, iflags);
@@ -904,6 +908,10 @@ static void finalize_request(struct s3cmci_host *host)
 			writel(mci_con, host->base + S3C2410_SDICON);
 		}
 	}
+
+	if (s3cmci_host_usedma(host))
+		dma_unmap_sg(mmc_dev(host->mmc), mrq->data->sg,
+			     mrq->data->sg_len, mmc_get_dma_dir(mrq->data));
 
 request_done:
 	host->complete_what = COMPLETION_NONE;
@@ -1083,6 +1091,7 @@ static int s3cmci_prepare_dma(struct s3cmci_host *host, struct mmc_data *data)
 		goto unmap_exit;
 	desc->callback = s3cmci_dma_done_callback;
 	desc->callback_param = host;
+	host->dma_complete = 0;
 	dmaengine_submit(desc);
 	dma_async_issue_pending(host->dma);
 
