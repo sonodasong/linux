@@ -1259,6 +1259,8 @@ static int mmc_spi_probe(struct spi_device *spi)
 	if (host->pdata) {
 		mmc->caps |= host->pdata->caps;
 		mmc->caps2 |= host->pdata->caps2;
+		if (host->pdata->max_segs)
+			mmc->max_segs = host->pdata->max_segs;
 	}
 
 	status = mmc_add_host(mmc);

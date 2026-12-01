@@ -26,6 +26,12 @@ struct mmc_spi_platform_data {
 	unsigned long caps;
 	unsigned long caps2;
 
+	/*
+	 * Scatterlist segments per request, 0 for the driver's default.
+	 * Every queued request keeps a scatterlist of this many entries.
+	 */
+	unsigned short max_segs;
+
 	/* how long to debounce card detect, in msecs */
 	u16 detect_delay;
 
