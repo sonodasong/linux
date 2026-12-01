@@ -17,6 +17,7 @@
 #include <linux/mtd/platnand.h>
 #include <linux/platform_data/rtl8019.h>
 #include <linux/platform_device.h>
+#include <linux/spi/spi.h>
 #include <asm/mach/arch.h>
 #include <asm/mach-types.h>
 
@@ -162,6 +163,38 @@ static struct gpio_led_platform_data tx3c_leds_data = {
 };
 
 /*
+ * SD card on the SIO (spi-s3c44b0x, mmc_spi): MOSI PF5, MISO PF7, SCK PF8
+ * (function 3, pull-ups on), CS GPE5. No card detect: the MMC core polls.
+ * The SIO runs at most at MCLK / 4, 15 MHz
+ */
+#define PCONF_SIO_MASK		((7 << 10) | (7 << 16) | (7 << 19))
+#define PCONF_SIO		((3 << 10) | (3 << 16) | (3 << 19))
+#define PUPF_SIO		(BIT(5) | BIT(7) | BIT(8))
+
+static struct resource tx3c_sio_res[] = {
+	DEFINE_RES_MEM(S3C44B0X_SIO, 0x14),
+	DEFINE_RES_IRQ(IRQ_SIO),
+};
+
+static struct gpiod_lookup_table tx3c_sio_gpio_table = {
+	.dev_id = "s3c44b0x-sio.0",
+	.table = {
+		GPIO_LOOKUP_IDX("GPE", 5, "cs", 0, GPIO_ACTIVE_LOW),
+		{ }
+	},
+};
+
+static struct spi_board_info tx3c_spi_devices[] = {
+	{
+		.modalias	= "mmc_spi",
+		.max_speed_hz	= 15000000,
+		.bus_num	= 0,
+		.chip_select	= 0,
+		.mode		= SPI_MODE_3,
+	},
+};
+
+/*
  * RTL8019AS on bank 3: SA0-4 on A1-5 (registers 2 bytes apart), 16-bit data
  * port, INT on EINT1 (GPG1, active high). IOCHRDY is not connected, so the
  * bank's access time alone covers the chip: measured, Tacc 3 clocks fails,
@@ -202,6 +235,14 @@ static void __init tx3c_init(void)
 	gpiod_add_lookup_table(&tx3c_leds_gpio_table);
 	platform_device_register_data(NULL, "leds-gpio", -1,
 				      &tx3c_leds_data, sizeof(tx3c_leds_data));
+
+	writel((readl(S3C44B0X_PCONF) & ~PCONF_SIO_MASK) | PCONF_SIO,
+	       S3C44B0X_PCONF);
+	writel(readl(S3C44B0X_PUPF) & ~PUPF_SIO, S3C44B0X_PUPF);
+	gpiod_add_lookup_table(&tx3c_sio_gpio_table);
+	platform_device_register_simple("s3c44b0x-sio", 0, tx3c_sio_res,
+					ARRAY_SIZE(tx3c_sio_res));
+	spi_register_board_info(tx3c_spi_devices, ARRAY_SIZE(tx3c_spi_devices));
 
 	writel(BANKCON3_RTL8019, BANKCON3);
 	writel(readl(S3C44B0X_PCONG) | PCONG_EINT1, S3C44B0X_PCONG);

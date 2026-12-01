@@ -111,6 +111,8 @@ void __init s3c44b0x_init_time(unsigned long xtal)
 	/* samsung_tty: the controller clock and baud clock 0 (UCON 0) */
 	clk_hw_register_clkdev(hw, "uart", NULL);
 	clk_hw_register_clkdev(hw, "clk_uart_baud0", NULL);
+	/* other peripherals (the SIO) */
+	clk_hw_register_clkdev(hw, "mclk", NULL);
 	pr_info("S3C44B0X: MCLK %lu MHz\n", mclk / 1000000);
 
 	writel((readl(S3C44B0X_TCFG0) & ~TCFG0_PRESCALER2) | (prescaler << 16),
