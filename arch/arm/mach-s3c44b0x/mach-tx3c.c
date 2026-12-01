@@ -11,6 +11,7 @@
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
+#include <linux/leds.h>
 #include <linux/mtd/partitions.h>
 #include <linux/mtd/physmap.h>
 #include <linux/mtd/platnand.h>
@@ -138,6 +139,28 @@ static struct resource tx3c_nand_res[] = {
 	DEFINE_RES_MEM(0x08000000, 0x8),
 };
 
+/* LEDs D703-D705 (LED1-3) on GPC1-3 through inverters: lit when high */
+static struct gpiod_lookup_table tx3c_leds_gpio_table = {
+	.dev_id = "leds-gpio",
+	.table = {
+		GPIO_LOOKUP_IDX("GPC", 1, NULL, 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX("GPC", 2, NULL, 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX("GPC", 3, NULL, 2, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+static struct gpio_led tx3c_leds[] = {
+	{ .name = "led1", .default_trigger = "heartbeat" },
+	{ .name = "led2" },
+	{ .name = "led3" },
+};
+
+static struct gpio_led_platform_data tx3c_leds_data = {
+	.leds		= tx3c_leds,
+	.num_leds	= ARRAY_SIZE(tx3c_leds),
+};
+
 /*
  * RTL8019AS on bank 3: SA0-4 on A1-5 (registers 2 bytes apart), 16-bit data
  * port, INT on EINT1 (GPG1, active high). IOCHRDY is not connected, so the
@@ -175,6 +198,10 @@ static void __init tx3c_init(void)
 	platform_device_register_resndata(NULL, "gen_nand", -1,
 					  tx3c_nand_res, ARRAY_SIZE(tx3c_nand_res),
 					  &tx3c_nand_data, sizeof(tx3c_nand_data));
+
+	gpiod_add_lookup_table(&tx3c_leds_gpio_table);
+	platform_device_register_data(NULL, "leds-gpio", -1,
+				      &tx3c_leds_data, sizeof(tx3c_leds_data));
 
 	writel(BANKCON3_RTL8019, BANKCON3);
 	writel(readl(S3C44B0X_PCONG) | PCONG_EINT1, S3C44B0X_PCONG);
