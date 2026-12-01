@@ -6,8 +6,11 @@
  *
  * One byte at a time, polled: the SIO has neither a FIFO nor a busy flag,
  * the end of a byte only sets its interrupt's pending bit. The interrupt
- * stays masked; its pending state is polled and cleared through the irqchip
- * state calls. A byte takes 16 (SBRDR + 1) MCLK.
+ * stays masked; its pending state is read and cleared by the irqchip's own
+ * callbacks, called directly: through irq_get_irqchip_state() and
+ * irq_set_irqchip_state(), which look up and lock the descriptor, a byte
+ * took 13.5 us on the 60 MHz ARM7TDMI, directly 3.5 us. A byte takes
+ * 16 (SBRDR + 1) MCLK on the wire.
  */
 
 #include <linux/clk.h>
@@ -32,22 +35,24 @@
 
 struct s3c44b0x_sio {
 	void __iomem *regs;
-	unsigned int irq;
+	struct irq_data *irqd;		/* of the SIO interrupt, masked */
 	unsigned long mclk;
 };
 
 static int s3c44b0x_sio_byte(struct s3c44b0x_sio *sio, u8 out, u8 *in)
 {
+	struct irq_chip *chip = sio->irqd->chip;
 	bool done = false;
 	int n;
 
 	writel(out, sio->regs + SIODAT);
 	writel(SIOCON_TXRX_INT | SIOCON_START, sio->regs + SIOCON);
 	for (n = 0; !done && n < POLL_MAX; n++)
-		irq_get_irqchip_state(sio->irq, IRQCHIP_STATE_PENDING, &done);
+		chip->irq_get_irqchip_state(sio->irqd, IRQCHIP_STATE_PENDING,
+					    &done);
 	if (!done)
 		return -ETIMEDOUT;
-	irq_set_irqchip_state(sio->irq, IRQCHIP_STATE_PENDING, false);
+	chip->irq_set_irqchip_state(sio->irqd, IRQCHIP_STATE_PENDING, false);
 	*in = readl(sio->regs + SIODAT);
 	return 0;
 }
@@ -110,7 +115,10 @@ static int s3c44b0x_sio_probe(struct platform_device *pdev)
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0)
 		return irq;
-	sio->irq = irq;
+	sio->irqd = irq_get_irq_data(irq);
+	if (!sio->irqd->chip->irq_get_irqchip_state ||
+	    !sio->irqd->chip->irq_set_irqchip_state)
+		return -ENODEV;
 	clk = devm_clk_get_enabled(&pdev->dev, "mclk");
 	if (IS_ERR(clk))
 		return PTR_ERR(clk);
@@ -118,7 +126,7 @@ static int s3c44b0x_sio_probe(struct platform_device *pdev)
 
 	writel(SIOCON_TXRX_INT, sio->regs + SIOCON);
 	writel(0, sio->regs + IVTCNT);
-	irq_set_irqchip_state(sio->irq, IRQCHIP_STATE_PENDING, false);
+	irq_set_irqchip_state(irq, IRQCHIP_STATE_PENDING, false);
 
 	ctlr->bus_num = pdev->id;
 	ctlr->mode_bits = SPI_CPOL | SPI_CPHA;
