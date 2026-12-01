@@ -177,7 +177,7 @@ static struct resource tx3c_sio_res[] = {
 };
 
 static struct gpiod_lookup_table tx3c_sio_gpio_table = {
-	.dev_id = "s3c44b0x-sio.0",
+	.dev_id = "spi0",
 	.table = {
 		GPIO_LOOKUP_IDX("GPE", 5, "cs", 0, GPIO_ACTIVE_LOW),
 		{ }
