@@ -186,9 +186,14 @@ static struct gpiod_lookup_table tx3c_sio_gpio_table = {
 	},
 };
 
-/* 3.3 V; no card detect, so the MMC core checks for the card every second */
+/*
+ * 3.3 V; no card detect, so the MMC core checks for the card every second.
+ * 16 segments of a page make the largest request (64 KB) and keep the
+ * scatterlists of the 64 queued requests at 16 KB instead of 128
+ */
 static struct mmc_spi_platform_data tx3c_sd_data = {
 	.caps		= MMC_CAP_NEEDS_POLL,
+	.max_segs	= 16,
 	.ocr_mask	= MMC_VDD_32_33 | MMC_VDD_33_34,
 };
 
