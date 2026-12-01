@@ -2,7 +2,9 @@
 /*
  * S3C44B0X interrupt controller, non-vectored IRQ mode: I_ISPR holds the
  * pending source being served (one bit), writing it to I_ISPC acknowledges
- * it. EINT0-3 take their trigger from EXTINT.
+ * it. EINT0-3 take their trigger from EXTINT. INTPND shows the pending
+ * sources, masked ones too: a driver can poll the pending state of its
+ * masked interrupt as a done flag (the SIO has no other).
  */
 
 #include <linux/init.h>
@@ -74,12 +76,37 @@ static int s3c44b0x_irq_set_type(struct irq_data *d, unsigned int type)
 	return 0;
 }
 
+static int s3c44b0x_irq_get_irqchip_state(struct irq_data *d,
+					  enum irqchip_irq_state which,
+					  bool *state)
+{
+	if (which != IRQCHIP_STATE_PENDING)
+		return -EINVAL;
+
+	*state = readl(S3C44B0X_INTPND) & BIT(d->hwirq);
+	return 0;
+}
+
+/* Only clearing: writing I_ISPC clears a pending bit, masked or not */
+static int s3c44b0x_irq_set_irqchip_state(struct irq_data *d,
+					  enum irqchip_irq_state which,
+					  bool state)
+{
+	if (which != IRQCHIP_STATE_PENDING || state)
+		return -EINVAL;
+
+	writel(BIT(d->hwirq), S3C44B0X_I_ISPC);
+	return 0;
+}
+
 static struct irq_chip s3c44b0x_irq_chip = {
-	.name		= "s3c44b0x",
-	.irq_ack	= s3c44b0x_irq_ack,
-	.irq_mask	= s3c44b0x_irq_mask,
-	.irq_unmask	= s3c44b0x_irq_unmask,
-	.irq_set_type	= s3c44b0x_irq_set_type,
+	.name			= "s3c44b0x",
+	.irq_ack		= s3c44b0x_irq_ack,
+	.irq_mask		= s3c44b0x_irq_mask,
+	.irq_unmask		= s3c44b0x_irq_unmask,
+	.irq_set_type		= s3c44b0x_irq_set_type,
+	.irq_get_irqchip_state	= s3c44b0x_irq_get_irqchip_state,
+	.irq_set_irqchip_state	= s3c44b0x_irq_set_irqchip_state,
 };
 
 static struct irq_domain *s3c44b0x_irq_domain;
