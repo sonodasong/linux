@@ -841,6 +841,15 @@ config SPI_S3C24XX_FIQ
 	  no free DMA channels, or when doing transfers that required both
 	  TX and RX data paths.
 
+config SPI_S3C44B0X
+	tristate "Samsung S3C44B0X SIO"
+	depends on ARCH_S3C44B0X || COMPILE_TEST
+	help
+	  SPI controller on the SIO (serial I/O) of the Samsung S3C44B0X,
+	  e.g. for an SD card with mmc_spi. SPI mode 3 and 8-bit words
+	  only; one byte at a time, polled, as the SIO has neither a FIFO
+	  nor a busy flag. Chip selects are GPIOs.
+
 config SPI_S3C64XX
 	tristate "Samsung S3C64XX/Exynos SoC series type SPI"
 	depends on (PLAT_SAMSUNG || ARCH_S5PV210 || ARCH_EXYNOS || COMPILE_TEST)
