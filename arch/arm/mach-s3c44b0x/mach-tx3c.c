@@ -33,7 +33,9 @@
 /*
  * NOR flash: SST39VF1601 on bank 0, 16 bit, no usable CFI query. Without
  * MMU, ioremap() of 0 gives NULL: use the copy at 2 MB (bank 0 is 32 MB,
- * the chip repeats every 2 MB)
+ * the chip repeats every 2 MB). Read only, as a ROM: the exception vectors
+ * are fetched from this chip, so an interrupt while a command has it out of
+ * read mode (the ID query of a probe, a write) crashes. U-Boot writes it
  */
 static struct mtd_partition tx3c_nor_parts[] = {
 	{
@@ -54,7 +56,7 @@ static struct mtd_partition tx3c_nor_parts[] = {
 
 static struct physmap_flash_data tx3c_nor_data = {
 	.width		= 2,
-	.probe_type	= "jedec_probe",
+	.probe_type	= "map_rom",
 	.parts		= tx3c_nor_parts,
 	.nr_parts	= ARRAY_SIZE(tx3c_nor_parts),
 };
