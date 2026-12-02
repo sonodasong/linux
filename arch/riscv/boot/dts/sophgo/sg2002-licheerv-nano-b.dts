@@ -5,6 +5,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/gpio/gpio.h>
 #include "sg2002.dtsi"
 
 / {
@@ -36,6 +37,25 @@
 			reg = <0x83f40000 0xc0000>;
 			no-map;
 		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&led_cfg>;
+		pinctrl-names = "default";
+
+		led-1 {
+			label = "led1";
+			gpios = <&porta 14 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+	};
+
+	wifi_pwrseq: wifi-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-0 = <&wifi_pwr_cfg>;
+		pinctrl-names = "default";
+		reset-gpios = <&porta 26 GPIO_ACTIVE_LOW>;
 	};
 };
 
@@ -86,6 +106,41 @@
 			power-source = <3300>;
 		};
 	};
+
+	/* LED1 on the SD0_PWR_EN pad: the TF slot has no power switch */
+	led_cfg: led-cfg {
+		led-pins {
+			pinmux = <PINMUX(PIN_SD0_PWR_EN, 3)>;
+			power-source = <3300>;
+		};
+	};
+
+	sdhci1_cfg: sdhci1-cfg {
+		sdhci1-clk-pins {
+			pinmux = <PINMUX(PIN_SD1_CLK, 0)>;
+			bias-pull-down;
+			drive-strength-microamp = <16100>;
+			power-source = <3300>;
+		};
+
+		sdhci1-cmd-data-pins {
+			pinmux = <PINMUX(PIN_SD1_CMD, 0)>,
+				 <PINMUX(PIN_SD1_D0, 0)>,
+				 <PINMUX(PIN_SD1_D1, 0)>,
+				 <PINMUX(PIN_SD1_D2, 0)>,
+				 <PINMUX(PIN_SD1_D3, 0)>;
+			bias-pull-up;
+			drive-strength-microamp = <10800>;
+			power-source = <3300>;
+		};
+	};
+
+	wifi_pwr_cfg: wifi-pwr-cfg {
+		wifi-pwr-pins {
+			pinmux = <PINMUX(PIN_EMMC_DAT2, 3)>;
+			power-source = <3300>;
+		};
+	};
 };
 
 &sdhci0 {
@@ -97,6 +152,21 @@
 	no-mmc;
 	no-sdio;
 	disable-wp;
+};
+
+/* AIC8800D80 Wi-Fi module: SDIO only, 3.3 V, powered by WL_PWR (GPIOA26) */
+&sdhci1 {
+	pinctrl-0 = <&sdhci1_cfg>;
+	pinctrl-names = "default";
+	bus-width = <4>;
+	max-frequency = <25000000>;
+	no-1-8-v;
+	no-mmc;
+	no-sd;
+	non-removable;
+	cap-sdio-irq;
+	mmc-pwrseq = <&wifi_pwrseq>;
+	status = "okay";
 };
 
 &uart0 {
