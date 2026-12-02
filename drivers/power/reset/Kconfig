@@ -225,6 +225,14 @@ config POWER_RESET_ST
 	help
 	  Reset support for STMicroelectronics boards.
 
+config POWER_RESET_CV1800
+	tristate "Sophgo CV1800 series SoC restart driver"
+	depends on SOPHGO_CV1800_RTCSYS || COMPILE_TEST
+	select MFD_SYSCON
+	help
+	  Restart for Sophgo CV1800, SG2000 and SG2002 SoCs: a warm reset
+	  request to the RTC subsystem, which resets the whole chip.
+
 config POWER_RESET_TH1520_AON
 	tristate "T-Head TH1520 AON firmware poweroff and reset driver"
 	depends on TH1520_PM_DOMAINS
