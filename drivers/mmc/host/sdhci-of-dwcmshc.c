@@ -905,6 +905,18 @@ static int th1520_init(struct device *dev,
 	return 0;
 }
 
+static unsigned int cv18xx_sdhci_get_max_clock(struct sdhci_host *host)
+{
+	struct sdhci_pltfm_host *pltfm_host = sdhci_priv(host);
+	struct dwcmshc_priv *priv = sdhci_pltfm_priv(pltfm_host);
+
+	/* The card clock divider runs from "bus" (CLK_SDx), not "core" (AXI) */
+	if (!IS_ERR(priv->bus_clk))
+		return clk_get_rate(priv->bus_clk);
+
+	return dwcmshc_get_max_clock(host);
+}
+
 static void cv18xx_sdhci_reset(struct sdhci_host *host, u8 mask)
 {
 	struct sdhci_pltfm_host *pltfm_host = sdhci_priv(host);
@@ -1178,7 +1190,7 @@ static const struct sdhci_ops sdhci_dwcmshc_cv18xx_ops = {
 	.set_clock		= sdhci_set_clock,
 	.set_bus_width		= sdhci_set_bus_width,
 	.set_uhs_signaling	= dwcmshc_set_uhs_signaling,
-	.get_max_clock		= dwcmshc_get_max_clock,
+	.get_max_clock		= cv18xx_sdhci_get_max_clock,
 	.reset			= cv18xx_sdhci_reset,
 	.adma_write_desc	= dwcmshc_adma_write_desc,
 	.platform_execute_tuning = cv18xx_sdhci_execute_tuning,
