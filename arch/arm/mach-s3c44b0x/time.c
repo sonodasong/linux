@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * S3C44B0X clock and tick: MCLK (core and peripherals) from the PLL, the
- * UART clocks for samsung_tty, PWM timer 5 (no output pin) as a periodic
- * clock event and timer 4 free running as the clock source and sched_clock,
- * both at 1 MHz (they share prescaler 2). Timer 4's 16 bits wrap every
- * 65 ms: the periodic tick reads it well within that.
+ * UART clocks for samsung_tty, PWM timer 5 (no output pin) as the clock
+ * event (periodic, or one-shot for high resolution timers) and timer 4 free
+ * running as the clock source and sched_clock, both at 1 MHz (they share
+ * prescaler 2). Timer 4's 16 bits wrap every 65 ms: the tick (periodic, or
+ * the high resolution timer in its place) reads it well within that.
  */
 
 #include <linux/clk-provider.h>
@@ -69,24 +70,47 @@ static int s3c44b0x_timer_shutdown(struct clock_event_device *evt)
 	return 0;
 }
 
-static int s3c44b0x_timer_set_periodic(struct clock_event_device *evt)
+/*
+ * Counts down from TCNTB5 to 0, TCNTB5 + 1 ticks, and interrupts; then
+ * again from TCNTB5 (reload) or stops
+ */
+static void s3c44b0x_timer_start(unsigned long ticks, bool reload)
 {
 	u32 tcon = readl(S3C44B0X_TCON) & ~TCON5_ALL;
 
-	/* Counts down from TCNTB5 to 0: TCNTB5 + 1 ticks */
-	writel(DIV_ROUND_CLOSEST(TIMER_RATE, HZ) - 1, S3C44B0X_TCNTB5);
+	writel(ticks - 1, S3C44B0X_TCNTB5);
 	writel(tcon | TCON5_UPDATE, S3C44B0X_TCON);
-	writel(tcon | TCON5_RELOAD | TCON5_START, S3C44B0X_TCON);
+	writel(tcon | (reload ? TCON5_RELOAD : 0) | TCON5_START, S3C44B0X_TCON);
+}
+
+static int s3c44b0x_timer_set_periodic(struct clock_event_device *evt)
+{
+	s3c44b0x_timer_start(DIV_ROUND_CLOSEST(TIMER_RATE, HZ), true);
+
+	return 0;
+}
+
+/*
+ * The core's rounding may ask for fewer ticks than its minimum, 2 (so
+ * TCNTB5 is never 0)
+ */
+static int s3c44b0x_timer_set_next_event(unsigned long ticks,
+					 struct clock_event_device *evt)
+{
+	s3c44b0x_timer_start(max(ticks, 2UL), false);
 
 	return 0;
 }
 
 static struct clock_event_device s3c44b0x_clockevent = {
 	.name			= "s3c44b0x-timer5",
-	.features		= CLOCK_EVT_FEAT_PERIODIC,
+	.features		= CLOCK_EVT_FEAT_PERIODIC | CLOCK_EVT_FEAT_ONESHOT,
 	.rating			= 200,
 	.set_state_shutdown	= s3c44b0x_timer_shutdown,
 	.set_state_periodic	= s3c44b0x_timer_set_periodic,
+	.set_state_oneshot	= s3c44b0x_timer_shutdown,
+	.set_state_oneshot_stopped = s3c44b0x_timer_shutdown,
+	.set_next_event		= s3c44b0x_timer_set_next_event,
 	.tick_resume		= s3c44b0x_timer_shutdown,
 };
 
@@ -125,5 +149,6 @@ void __init s3c44b0x_init_time(unsigned long xtal)
 			"timer5", &s3c44b0x_clockevent))
 		panic("S3C44B0X: no timer interrupt\n");
 	s3c44b0x_clockevent.cpumask = cpumask_of(0);
-	clockevents_register_device(&s3c44b0x_clockevent);
+	clockevents_config_and_register(&s3c44b0x_clockevent, TIMER_RATE, 2,
+					0x10000);
 }
