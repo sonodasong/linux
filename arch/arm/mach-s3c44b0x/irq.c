@@ -5,6 +5,13 @@
  * it. EINT0-3 take their trigger from EXTINT. INTPND shows the pending
  * sources, masked ones too: a driver can poll the pending state of its
  * masked interrupt as a done flag (the SIO has no other).
+ *
+ * Masking loses nothing, so the sources are handled as level ones: masked
+ * from the acknowledge until the handler is done, also a handler in a
+ * thread (threadirqs, PREEMPT_RT). A source that requests while its cause
+ * lasts, such as the UART's transmit interrupt in level mode, would else
+ * interrupt over and over before its thread could run, until the core
+ * disabled it as spurious.
  */
 
 #include <linux/init.h>
@@ -122,7 +129,7 @@ static void __exception_irq_entry s3c44b0x_handle_irq(struct pt_regs *regs)
 static int s3c44b0x_irq_map(struct irq_domain *d, unsigned int irq,
 			    irq_hw_number_t hw)
 {
-	irq_set_chip_and_handler(irq, &s3c44b0x_irq_chip, handle_edge_irq);
+	irq_set_chip_and_handler(irq, &s3c44b0x_irq_chip, handle_level_irq);
 	irq_clear_status_flags(irq, IRQ_NOREQUEST | IRQ_NOPROBE);
 
 	return 0;
