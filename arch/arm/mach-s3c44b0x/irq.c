@@ -130,7 +130,7 @@ static int s3c44b0x_irq_map(struct irq_domain *d, unsigned int irq,
 			    irq_hw_number_t hw)
 {
 	irq_set_chip_and_handler(irq, &s3c44b0x_irq_chip, handle_level_irq);
-	irq_clear_status_flags(irq, IRQ_NOREQUEST | IRQ_NOPROBE);
+	irq_modify_status(irq, IRQ_NOREQUEST | IRQ_NOPROBE, IRQ_LEVEL);
 
 	return 0;
 }
